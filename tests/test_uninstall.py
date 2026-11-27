@@ -632,6 +632,9 @@ def test_the_plan_on_windows_names_the_shared_local_folder_once(machine, tmp_pat
     shared = [item for item in plan.data if item.path == local / "stenograf"]
     assert [item.label for item in shared] == ["Downloaded models and update records"]
     assert not any(item.path == local / "stenograf" / "cache" for item in plan.data)
+    # The cache's own name is just "cache": it goes with the folder around it,
+    # and must neither be shown as staying nor handed to the script to keep.
+    assert not any(item.path.is_relative_to(local) for item in plan.kept)
     assert (uninstall.REGISTRY_LABEL, "") in plan.removed_rows()
 
 

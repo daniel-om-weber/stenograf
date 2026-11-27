@@ -116,8 +116,12 @@ def plan() -> Plan:
     keep_paths = tuple(item.path for item in kept)
 
     def sort(candidates: list[Item]) -> list[Item]:
+        # Outermost first: Windows' model cache is LOCALAPPDATA\stenograf\cache,
+        # whose own name says nothing, and judged before the folder around it
+        # it was listed as staying — and handed to the script as a folder to
+        # keep, which left 2.9 GB behind (seen on the GPD, 2026-11-27).
         chosen: list[Item] = []
-        for item in candidates:
+        for item in sorted(candidates, key=lambda item: len(item.path.parts)):
             if not (item.path.exists() or item.path.is_symlink()):
                 continue
             if any(item.path.is_relative_to(other.path) for other in chosen):
@@ -127,9 +131,8 @@ def plan() -> Plan:
                 if all(other.path != item.path for other in kept):
                     kept.append(Item(f"{item.label} — not removed: {reason}", item.path))
                 continue
-            chosen = [other for other in chosen if not other.path.is_relative_to(item.path)]
             chosen.append(item)
-        return chosen
+        return [item for item in candidates if item in chosen]
 
     launchers = sort(_launchers())
     data = sort(_data_folders())
