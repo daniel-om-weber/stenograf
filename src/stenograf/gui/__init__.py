@@ -13,10 +13,11 @@ session running subcommands never pays for it.
 from __future__ import annotations
 
 
-def run_gui(*, tray: bool = False) -> None:
+def run_gui(*, tray: bool = False, uninstall: bool = False) -> None:
     """Open the desktop app and block until it quits.
 
-    With ``tray`` it starts in the menu bar with no window.
+    With ``tray`` it starts in the menu bar with no window; with ``uninstall``
+    the window holds only the *Remove Stenograf* page.
 
     PySide6 is a base dependency since the default flip, so an ImportError here
     means a broken or pre-flip install — that includes Qt *present* but not
@@ -41,6 +42,6 @@ def run_gui(*, tray: bool = False) -> None:
             f"without it.\nThe import failed with: {exc}"
         ) from exc
 
-    code = run(tray=tray)
+    code = run(tray=tray, uninstall=uninstall)
     if code:
         raise SystemExit(code)

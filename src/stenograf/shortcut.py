@@ -20,7 +20,10 @@ so an upgrade never leaves a second "Stenograf" behind that opens a dead TUI:
   taskbar matches a window against. They target ``pythonw.exe`` directly, so
   there is no console to flash. A COM refusal is a clear setup error, not a
   degraded launcher: a link without the id would bind the user's taskbar
-  choices to the interpreter path instead of the app.
+  choices to the interpreter path instead of the app. Setup also writes the
+  entry under Settings → Apps → Installed apps
+  (:func:`stenograf.uninstall.register_windows_entry`), where Windows users
+  look to remove a program.
 
 The launchers embed the absolute interpreter and run ``-m stenograf``: a
 double-clicked launcher gets a login-shell PATH that may lack uv's shim
@@ -168,7 +171,9 @@ def install_shortcut() -> Path | None:
     if sys.platform.startswith("linux"):
         return _install_desktop_entry()
     if sys.platform == "win32":
-        return _install_windows_links()
+        link = _install_windows_links()
+        _register_uninstall_entry()
+        return link
     return None
 
 
@@ -195,9 +200,19 @@ def refresh_shortcut() -> Path | None:
         entry = _desktop_entry_path()
         return _install_desktop_entry() if entry.is_file() else None
     if sys.platform == "win32":
+        # Not the user's to remove, unlike a link: rewritten so it shows the
+        # version just installed — and written by the first update to a
+        # release that has it.
+        _register_uninstall_entry()
         present = [path for path in _windows_link_paths() if path.is_file()]
         return _install_windows_links(present) if present else None
     return None
+
+
+def _register_uninstall_entry() -> None:
+    from stenograf.uninstall import register_windows_entry
+
+    register_windows_entry()
 
 
 def launch_target_path() -> Path:

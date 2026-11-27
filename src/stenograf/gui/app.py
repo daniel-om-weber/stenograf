@@ -260,6 +260,7 @@ class StenografGui(QObject):
             SettingsScreen,
             SetupScreen,
             TranscribeScreen,
+            UninstallScreen,
         )
         from stenograf.gui.updates import UpdateScreen
 
@@ -273,6 +274,9 @@ class StenografGui(QObject):
 
         self._quitting = False
         self._abandoned = False
+        self.standalone = False
+        """The window holds the *Remove Stenograf* page and nothing else
+        (``steno uninstall --gui``): leaving the page leaves the app."""
         self._screens: dict[str, Screen] = {
             "Setup": SetupScreen(self),
             "Meeting": MeetingScreen(self),
@@ -280,6 +284,7 @@ class StenografGui(QObject):
             "Notes": NotesScreen(self),
             "Settings": SettingsScreen(self),
             "Doctor": DoctorScreen(self),
+            "Uninstall": UninstallScreen(self),
         }
         # Not a page — there is no Update.qml — but reached the same way: the
         # home screen, the Settings page and the menu bar all ask for it by name.
@@ -317,6 +322,9 @@ class StenografGui(QObject):
 
     @Slot()
     def back(self) -> None:
+        if self.standalone:
+            QCoreApplication.quit()
+            return
         self.navigation.emit("", "pop")
 
     @Slot(str)
@@ -624,13 +632,18 @@ def _hand_signals_to_qt(
     return restore
 
 
-def run(*, tray: bool = False) -> int:
+def run(*, tray: bool = False, uninstall: bool = False) -> int:
     """Open the app and run it until it quits; returns the exit code.
 
     With ``tray`` the app starts in the menu bar with no window at all — the
     login-item shape, and the one that idles at the wakeup floor. Where no tray
     host exists the flag degrades to a normal window, since the alternative is
-    an app the user cannot reach."""
+    an app the user cannot reach.
+
+    With ``uninstall`` the window holds only the *Remove Stenograf* page — what
+    Windows' Installed apps list opens. It claims no single instance (the
+    running app would only show its own window), puts up no tray icon and runs
+    no update check; the page itself refuses while another stenograf runs."""
     from stenograf.gui.tray import install
 
     app = QApplication.instance() or QApplication(sys.argv)
@@ -658,6 +671,8 @@ def run(*, tray: bool = False) -> int:
     # the default entry — a terminal user staring at a silent exit-0 while a
     # window pops up elsewhere is a bug; an icon launch has no console and
     # discards the line.
+    if uninstall:
+        return _run_uninstall(app)
     instance = claim_single_instance(app)
     if instance is None:
         print("stenograf is already running — brought its window to front")
@@ -704,6 +719,18 @@ def run(*, tray: bool = False) -> int:
         restore_signals()
         gui.join_meetings()
     return code
+
+
+def _run_uninstall(app: QApplication) -> int:
+    _engine, gui = build(app)
+    gui.standalone = True
+    gui.replace("Uninstall")
+    gui.show_window()
+    restore_signals = _hand_signals_to_qt(app)
+    try:
+        return app.exec()
+    finally:
+        restore_signals()
 
 
 __all__ = [

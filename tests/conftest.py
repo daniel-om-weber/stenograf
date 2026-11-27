@@ -66,6 +66,8 @@ def _isolated_machine(tmp_path, monkeypatch):
     from stenograf import output, update
 
     monkeypatch.setenv("STENOGRAF_DATA", str(tmp_path / "steno-data"))
+    # The Windows Installed apps entry would land in the real HKEY_CURRENT_USER.
+    monkeypatch.setenv("STENOGRAF_NO_REGISTRY", "1")
     monkeypatch.setattr(output, "default_output_home", lambda: tmp_path / "meetings-home")
     for name in _ENV_OVERRIDES:
         monkeypatch.delenv(name, raising=False)

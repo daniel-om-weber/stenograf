@@ -240,6 +240,25 @@ Panel {
         }
     }
 
+    RowLayout {
+        spacing: 10
+        Layout.fillWidth: true
+
+        Text {
+            text: "Take Stenograf off this computer. Your meetings stay."
+            color: Theme.muted
+            font.pixelSize: Theme.textSmall
+            elide: Text.ElideRight
+            Layout.fillWidth: true
+        }
+
+        Btn {
+            text: "Remove Stenograf…"
+            flat: true
+            onClicked: page.app.open("Uninstall")
+        }
+    }
+
     actions: [
         Btn {
             text: "Open settings.toml"

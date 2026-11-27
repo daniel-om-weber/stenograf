@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING
 from PySide6.QtCore import QTimer, QUrl, Slot
 from PySide6.QtGui import QDesktopServices
 
-from stenograf import __version__, update
+from stenograf import __version__, uninstall, update
 from stenograf.gui.app import Screen
 
 if TYPE_CHECKING:
@@ -73,6 +73,10 @@ class UpdateScreen(Screen):
                 text=report.message,
                 detail="",
             )
+        # The other hand-over that ends with this app gone: an uninstall that
+        # removed nothing says why here, since its window closed before it knew.
+        if (notice := uninstall.take_notice()) is not None:
+            self.set(phase="failed", version="", text=notice, detail="")
         self.app._meeting().changed.connect(self._meeting_changed)
         self._look(force=False)
         self._timer = QTimer(self)

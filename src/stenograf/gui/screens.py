@@ -524,4 +524,63 @@ __all__ = [
     "SettingsScreen",
     "SetupScreen",
     "TranscribeScreen",
+    "UninstallScreen",
 ]
+
+
+class UninstallScreen(Screen):
+    """The *Remove Stenograf* page: the plan, one button, and the hand-over.
+
+    Reached from Settings, and — opened on its own, with nothing else of the
+    app around it (``standalone``) — from Windows' Installed apps list. Either
+    way the work is :mod:`stenograf.uninstall`'s; this only shows the plan and
+    quits the app once the script has been started, since the script waits for
+    the app to be gone before it touches anything."""
+
+    def __init__(self, app: StenografGui) -> None:
+        super().__init__(app)
+        self._plan: object = None
+        self.set(removed=[], kept=[], manual="", text="", ready=False, busy=False)
+
+    @Slot()
+    def opened(self) -> None:
+        from stenograf import uninstall
+
+        self._plan = None
+        self.set(ready=False, text="")
+        self.work(
+            uninstall.plan,
+            done=self._planned,
+            failed=lambda message: self.set(text=message),
+            name="gui-uninstall-plan",
+        )
+
+    def _planned(self, chosen: object) -> None:
+        from stenograf import uninstall
+
+        assert isinstance(chosen, uninstall.Plan)
+        self._plan = chosen
+        self.set(
+            ready=True,
+            removed=[{"label": label, "path": path} for label, path in chosen.removed_rows()],
+            kept=[{"label": label, "path": path} for label, path in chosen.kept_rows()],
+            manual=chosen.manual or "",
+        )
+
+    @Slot()
+    def remove(self) -> None:
+        """Start the script and quit; it removes stenograf once the app is gone."""
+        from stenograf import uninstall, update
+
+        if not isinstance(self._plan, uninstall.Plan) or self.get("busy"):
+            return
+        if not self.app.updates.idle():
+            self.set(text="Finish what is running first — a meeting, a transcription or notes.")
+            return
+        try:
+            uninstall.start(self._plan, wait_pids=update.launch_chain())
+        except uninstall.UninstallError as exc:
+            self.set(text=str(exc))
+            return
+        self.set(busy=True, text="Stenograf closes now and removes itself in a few seconds.")
+        self.app.quit_app()

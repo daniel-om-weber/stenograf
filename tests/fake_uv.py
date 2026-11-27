@@ -9,12 +9,15 @@ Understands the three invocations the update code makes and nothing else:
 - ``uv tool install … "stenograf>=X"`` — builds a pretend environment at
   ``$UV_TOOL_DIR/stenograf``: a receipt, and a ``bin/python`` that answers
   ``-m stenograf --version`` and ``-m stenograf._updater post-install``.
+- ``uv tool uninstall stenograf`` — deletes that environment and the two
+  commands in ``$UV_TOOL_BIN_DIR`` (the uninstall tests).
 
 ``FAKE_UV_MODE`` picks what goes wrong, one failure the real uv has been
 measured to produce each (``eval/update_mechanics.sh``):
 
 - ``ok`` (default)
-- ``fail``: exit 1, nothing written — an empty cache, an unresolvable release.
+- ``fail``: exit 1, nothing written — an empty cache, an unresolvable release;
+  for an uninstall, exit 1 with nothing deleted.
 - ``halfway``: a folder with files and **no receipt**, exit 1 — killed mid-install.
 - ``silent-halfway``: the same folder, exit 0.
 - ``older``: installs ``FAKE_UV_OLD`` instead of what was asked for.
@@ -102,6 +105,16 @@ def main() -> int:
         if mode == "crashing":
             (environment / "crashes").write_text("", encoding="utf-8")
         print("Installed 2 executables: steno, stenograf")
+        return 0
+
+    if argv == ["tool", "uninstall", "stenograf"]:
+        if mode == "fail":
+            print("error: failed to remove directory: Access is denied. (os error 5)")
+            return 1
+        shutil.rmtree(Path(os.environ["UV_TOOL_DIR"]) / "stenograf")
+        for name in ("steno", "stenograf"):
+            (Path(os.environ["UV_TOOL_BIN_DIR"]) / name).unlink(missing_ok=True)
+        print("Uninstalled 2 executables: steno, stenograf")
         return 0
 
     print(f"fake uv: unexpected arguments {argv}", file=sys.stderr)

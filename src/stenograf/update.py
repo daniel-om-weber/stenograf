@@ -152,6 +152,16 @@ def hold_lock() -> str:
     return _lock_state
 
 
+def release_lock() -> None:
+    """Give up this process's share of the lock, so it can ask whether anyone
+    else holds one (:func:`stenograf.uninstall.others_running`)."""
+    global _held, _lock_state
+    if _held is not None:
+        _held.close()
+    _held = None
+    _lock_state = ""
+
+
 # -- versions and what a release requires ------------------------------------
 
 

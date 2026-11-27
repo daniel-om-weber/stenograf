@@ -259,6 +259,22 @@ def test_the_first_start_after_an_update_reports_it(updates, monkeypatch, report
     assert updates.state["phase"] == "none"
 
 
+def test_an_uninstall_that_removed_nothing_says_why_at_the_next_start(updates):
+    from stenograf import uninstall
+
+    updates.world["offer"] = None
+    uninstall.notice_path().parent.mkdir(parents=True, exist_ok=True)
+    uninstall.notice_path().write_text(
+        "Stenograf was not removed: Stenograf did not close.", encoding="utf-8"
+    )
+
+    updates.begin(tray=False)
+
+    assert updates.state["phase"] == "failed"
+    assert updates.state["text"] == "Stenograf was not removed: Stenograf did not close."
+    assert uninstall.take_notice() is None  # said once
+
+
 PHASES = {
     "available": ("Stenograf 0.8.0 is available", ""),
     "notice": ("Stenograf 0.8.0 is available", update.UPGRADE_COMMAND),

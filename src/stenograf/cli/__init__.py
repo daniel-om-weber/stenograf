@@ -30,6 +30,7 @@ from stenograf.cli import (  # noqa: F401
     settings,
     start,
     transcribe,
+    uninstall,
 )
 
 
@@ -118,8 +119,9 @@ _LONG_COMMANDS = frozenset({"start", "transcribe", "notes"})
 """The commands with minutes to spare for a background request. A short one
 only reads what the last check stored, so it is never the one that waits."""
 
-_OWN_UPDATE_REPORT = frozenset({"doctor", "setup"})
-"""`steno doctor` reports updates as a row; a notice under it would say it twice."""
+_OWN_UPDATE_REPORT = frozenset({"doctor", "setup", "uninstall"})
+"""`steno doctor` reports updates as a row; a notice under it would say it twice;
+and an update notice is no news to someone removing the program."""
 
 
 def _update_notice() -> None:
@@ -225,3 +227,4 @@ main.add_command(profiles.profiles)
 main.add_command(settings.settings)
 main.add_command(settings.presets)
 main.add_command(notes.notes)
+main.add_command(uninstall.uninstall)

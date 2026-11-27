@@ -43,7 +43,7 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 from stenograf.capture.helper import InputDevice  # noqa: E402
 from stenograf.gui.app import MENU, QML_DIR, build  # noqa: E402
 
-PAGES = ("Home", "Setup", "Meeting", "Transcribe", "Notes", "Settings", "Doctor")
+PAGES = ("Home", "Setup", "Meeting", "Transcribe", "Notes", "Settings", "Doctor", "Uninstall")
 
 FAKE_INPUTS = [
     InputDevice(id="builtin", name="Built-in Microphone", is_default=True),
@@ -153,11 +153,12 @@ class _Warnings:
 
 class TestQmlTree:
     def test_the_window_and_every_page_build_without_warnings(self, qt_app, monkeypatch):
-        from stenograf import doctor
+        from stenograf import doctor, uninstall
 
         # Doctor's page runs its checks on open; the real ones probe helpers and
-        # spawn processes.
+        # spawn processes. The uninstall page reads the machine on open.
         monkeypatch.setattr(doctor, "run_checks", lambda: [])
+        monkeypatch.setattr(uninstall, "plan", lambda: _small_plan(Path("/nowhere")))
         with _Warnings() as log:
             engine, shell = build(qt_app)
             assert engine.rootObjects(), "Main.qml did not load"
@@ -2837,3 +2838,96 @@ class TestSignals:
         # dispositions must be back to what they were.
         for num, handler in before.items():
             assert signal.getsignal(num) is handler
+
+
+def _small_plan(root: Path):
+    from stenograf import uninstall
+
+    return uninstall.Plan(
+        launchers=(uninstall.Item("The app", root / "Stenograf.app"),),
+        program=None,
+        data=(uninstall.Item("Settings and saved voice profiles", root / "stenograf"),),
+        kept=(uninstall.Item("Your meetings", root / "Meetings"),),
+        registry_key=None,
+        manual="This is a development checkout: its folder stays, remove it yourself.",
+    )
+
+
+class TestUninstallScreen:
+    @pytest.fixture
+    def screen(self, gui, tmp_path, monkeypatch):
+        from stenograf import uninstall
+
+        shell, _engine = gui
+        monkeypatch.setattr(uninstall, "plan", lambda: _small_plan(tmp_path))
+        screen = shell.screen("Uninstall")
+        screen.opened()
+        pump(lambda: screen.state["ready"])
+        return screen
+
+    def test_shows_what_goes_and_that_the_meetings_stay(self, screen, tmp_path):
+        assert [entry["path"] for entry in screen.state["removed"]] == [
+            str(tmp_path / "Stenograf.app"),
+            str(tmp_path / "stenograf"),
+        ]
+        assert screen.state["kept"][0] == {
+            "label": "Your meetings",
+            "path": str(tmp_path / "Meetings"),
+        }
+        assert "development checkout" in screen.state["manual"]
+
+    def test_remove_hands_over_and_quits(self, gui, screen, monkeypatch):
+        from stenograf import uninstall
+
+        shell, _engine = gui
+        handed, quit = [], []
+        monkeypatch.setattr(uninstall, "start", lambda plan, wait_pids: handed.append(plan))
+        monkeypatch.setattr(shell, "quit_app", lambda: quit.append(1))
+
+        screen.remove()
+
+        assert len(handed) == 1 and quit == [1]
+        assert screen.state["busy"] is True
+
+    def test_remove_waits_for_a_running_meeting(self, gui, screen, monkeypatch):
+        from stenograf import uninstall
+
+        shell, _engine = gui
+        handed = []
+        monkeypatch.setattr(uninstall, "start", lambda plan, wait_pids: handed.append(plan))
+        monkeypatch.setattr(shell.updates, "idle", lambda: False)
+
+        screen.remove()
+
+        assert handed == []
+        assert "Finish what is running first" in screen.state["text"]
+
+    def test_a_refusal_is_shown_and_the_app_stays(self, gui, screen, monkeypatch):
+        from stenograf import uninstall
+
+        shell, _engine = gui
+        quit = []
+
+        def refuse(plan, wait_pids):
+            raise uninstall.UninstallError("Stenograf is still running elsewhere")
+
+        monkeypatch.setattr(uninstall, "start", refuse)
+        monkeypatch.setattr(shell, "quit_app", lambda: quit.append(1))
+
+        screen.remove()
+
+        assert quit == []
+        assert "still running elsewhere" in screen.state["text"]
+
+    def test_leaving_the_page_opened_on_its_own_leaves_the_app(self, gui, monkeypatch):
+        from stenograf.gui import app as app_module
+
+        shell, _engine = gui
+        quit, seen = [], []
+        monkeypatch.setattr(app_module.QCoreApplication, "quit", lambda: quit.append(1))
+        shell.navigation.connect(lambda page, mode: seen.append(mode))
+        shell.standalone = True
+
+        shell.back()
+
+        assert quit == [1] and seen == []

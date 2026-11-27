@@ -70,6 +70,9 @@ def _windows(monkeypatch, tmp_path: Path) -> None:
     # Start menu — which no test may write into.
     monkeypatch.setattr(shortcut, "_windows_desktop", lambda: tmp_path / "Desktop")
     monkeypatch.setattr(shortcut, "_windows_programs", lambda: tmp_path / "Programs")
+    # The same for the Installed apps entry, which would land in the user's
+    # real HKEY_CURRENT_USER.
+    monkeypatch.setattr(shortcut, "_register_uninstall_entry", lambda: None)
 
 
 def _fingerprint(root: Path) -> str:

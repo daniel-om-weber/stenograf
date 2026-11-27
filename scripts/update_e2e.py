@@ -234,6 +234,10 @@ class Sandbox:
             TMP=str(scratch),
             UV_CONFIG_FILE=str(config),
             STENOGRAF_UPDATE_URL=self.listing.as_uri(),
+            # The registry has no variable that moves it: without this the new
+            # release's post-install would point the real Installed apps entry
+            # at this throwaway environment.
+            STENOGRAF_NO_REGISTRY="1",
             UPDATE_E2E_STOP=str(self.stop_file),
             QT_QPA_PLATFORM="offscreen",
         )
