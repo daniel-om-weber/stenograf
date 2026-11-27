@@ -102,6 +102,9 @@ means never run.
 | Update, Linux | Linux desktop | Menu entry still starts the app; restarted window carries its icon | Open |
 | Update, broken releases | all, real machines | A release failing its self-check, one crashing at start, one whose install is killed: each ends in the old version with the failure line; after the third with the updater killed too, the install command repairs | Crash-at-start covered in CI; the rest open |
 | Update lock on network home | Linux | Shared/exclusive lock behaves as locally | Open (no such machine) |
+| Uninstall, macOS | macOS | From the app in `~/Applications`, and with the bundle moved: everything listed is gone a few seconds after the app quits, the meetings are intact, and the launcher stub shows no alert while its bundle is deleted | Open since 2026-11-27 |
+| Uninstall, Windows | Windows | The Installed apps entry appears after `steno setup` and after an update, with the installed version; its Uninstall opens the page; afterwards the links, `steno.exe` and the environment are gone (files held right after exit, Defender); the quiet variant shows no window | Open since 2026-11-27 |
+| Uninstall, Linux | Linux desktop | Menu entry and icon gone, and the menu notices without a logout | Open since 2026-11-27 |
 
 Recipes and traps:
 

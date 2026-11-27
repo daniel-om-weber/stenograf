@@ -117,6 +117,38 @@ index, or installed with pip is yours: it is told about the release and never ch
 told. Versions up to 0.7.0 have no update check at all — run the install
 command once to move on from them.
 
+### Uninstall
+
+In the app: **Settings → Remove Stenograf…**. On Windows, **Settings → Apps →
+Installed apps → Stenograf → Uninstall** opens the same page. In a terminal:
+
+```sh
+steno uninstall
+```
+
+Each lists what goes and what stays, asks, and then removes stenograf once the
+app and any other stenograf (a meeting in a terminal) have quit — nothing is
+removed while one is still running, and the app says so the next time it
+starts.
+
+- **Goes:** the app (or the menu / Start-menu entries), the program itself,
+  everything in stenograf's settings folder (settings, saved voice profiles,
+  and a glossary if you keep yours there), the downloaded models — including
+  the speech model's folder in the shared Hugging Face cache — and the update
+  records.
+- **Stays:** your meetings, always — the meetings folder, and any meeting
+  folder found inside one of stenograf's own folders; uv; Ollama and its
+  models; the default notes model on macOS (a stock model other programs use
+  too — the page shows where it is); and a folder you moved with
+  `$STENOGRAF_CACHE` or `$STENOGRAF_DATA` to a place whose name does not
+  contain "stenograf".
+
+On macOS, dragging `Stenograf.app` to the Trash removes only the launcher: the
+program and the models (several hundred megabytes, more with the notes model)
+stay. The microphone permission stays listed under System Settings → Privacy
+& Security; remove it there if you like. An install that no longer starts at
+all: run the install command again, then `steno uninstall`.
+
 ### Manual install
 
 With [uv](https://docs.astral.sh/uv/) already installed:
