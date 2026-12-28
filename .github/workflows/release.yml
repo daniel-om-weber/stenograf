@@ -175,7 +175,7 @@ jobs:
       - run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       # For doctor's desktop-app check below — the runner image's gap, the same
       # one ci.yml installs against, not the wheel's.
-      - run: sudo apt-get install -y libegl1
+      - run: sudo apt-get update && sudo apt-get install -y libegl1
       - run: uv tool install -p 3.13 ./dist/stenograf-*manylinux_2_28_x86_64.whl
       - run: steno --version
       - run: steno setup --models-only
@@ -348,7 +348,7 @@ jobs:
       # capture helper links and every Linux desktop with sound has. Without it
       # the helper cannot start, and the updater's self-check rightly refuses
       # the release ("capture helper does not run here").
-      - run: sudo apt-get install -y libegl1 libpulse0
+      - run: sudo apt-get update && sudo apt-get install -y libegl1 libpulse0
       - run: uv run --no-project --python 3.13 python scripts/update_e2e.py --wheel dist/stenograf-*manylinux_2_28_x86_64.whl ${{ matrix.start == 'published' && '--from-published' || '' }}
 
   update-windows:

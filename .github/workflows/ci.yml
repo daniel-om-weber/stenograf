@@ -42,7 +42,9 @@ jobs:
       # the one Qt runtime library the Linux runner image does not ship — so
       # importing tests/test_gui.py fails at collection without it. Everything
       # else Qt needs is already there; macOS and Windows need nothing.
-      - run: sudo apt-get install -y libegl1
+      # The update is not optional: the image's package list goes stale, and
+      # the mirrors drop superseded versions (404 on 2026-12-07 and 12-14).
+      - run: sudo apt-get update && sudo apt-get install -y libegl1
         if: runner.os == 'Linux'
       - name: Resolve the newest versions a user install would get
         if: env.FRESH == 'true'
@@ -197,24 +199,43 @@ jobs:
 
   # Only the fresh-resolve run reports: a red push or PR is already in front of
   # whoever caused it, but nobody is watching when an upstream release breaks.
+  # It asks the API which jobs failed rather than using failure(): when GitHub
+  # finds no macOS runner that job ends "cancelled", and failure() then skipped
+  # this report although the Linux tests had failed (2026-12-07 and 12-14).
+  # A missing runner on its own says nothing about the versions: no report.
   report-fresh-failure:
     needs: [test, playback-windows, capture-linux]
-    if: failure() && github.event_name == 'schedule'
+    if: always() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       issues: write
     steps:
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
+          # stenocap builds from its own lock file, so it never tests the new versions.
+          failed=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?per_page=100" --jq '
+            .jobs[]
+            | select(.conclusion == "failure" and (.name | startswith("stenocap") | not))
+            | "- \(.name): \([.steps[] | select(.conclusion == "failure") | .name] | join(", "))"')
+          if [ -z "$failed" ]; then
+            echo "no job failed on the newest versions"
+            exit 0
+          fi
           title="The newest dependency versions break stenograf"
           open=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
           if [ -n "$open" ]; then
-            gh issue comment "$open" --body "Still failing: $RUN_URL"
+            gh issue comment "$open" --body "Still failing: $RUN_URL
+
+          $failed"
           else
             gh issue create --title "$title" --body "The weekly fresh-resolve CI run failed: $RUN_URL
+
+          $failed
 
           A fresh \`uv tool install stenograf\` today gets the versions that failed here, so new installs and \`uv tool upgrade\` are likely broken; existing installs are not. The step \"Resolve the newest versions a user install would get\" lists every package that moved. Find the one responsible, then either fix stenograf for it or cap it in pyproject.toml with the reason, and cut a patch release."
           fi
