@@ -134,8 +134,8 @@ starts.
 - **Goes:** the app (or the menu / Start-menu entries), the program itself,
   everything in stenograf's settings folder (settings, saved voice profiles,
   and a glossary if you keep yours there), the downloaded models — including
-  the speech model's folder in the shared Hugging Face cache — and the update
-  records.
+  the speech models' folders in the shared Hugging Face cache, those of
+  earlier releases too — and the update records.
 - **Stays:** your meetings, always — the meetings folder, and any meeting
   folder found inside one of stenograf's own folders; uv; Ollama and its
   models; the default notes model on macOS (a stock model other programs use

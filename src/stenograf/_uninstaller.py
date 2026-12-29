@@ -20,8 +20,8 @@ library only, since neither may import the stenograf being deleted.
 
 The order is chosen so that a failure halfway leaves something a person can
 finish: the launchers go first (nothing can start the app while its files go),
-then the program, then — only once the program is gone — the Windows
-Installed-apps entry that can start it again, and the user's data last.
+then the program, then — only once nothing of the program can start — the
+Windows Installed-apps entry that opens it, and the user's data last.
 """
 
 from __future__ import annotations
@@ -296,7 +296,7 @@ class _Run:
         self.note(f"removed the registry entry {key}")
 
     def remove_program(self) -> bool:
-        """Remove the uv tool environment; whether no program is left behind."""
+        """Remove the uv tool environment; whether nothing is left that could start."""
         environment = self.request.environment
         if environment is None:
             return True
@@ -311,11 +311,16 @@ class _Run:
         self.note("removing the program without uv")
         for command in entrypoints:
             self.remove(command)
-        _updater.discard(environment)
+        # Judged ours above, once: a first attempt can take the receipt that says
+        # so with it, and a second one that asked again would do nothing.
+        self._retrying(
+            lambda: shutil.rmtree(environment, ignore_errors=True),
+            lambda: not environment.exists(),
+        )
         if environment.exists():
             self.note(f"could not remove {environment}")
             self.left.append(str(environment))
-            return False
+            return not _can_start(environment)
         self.note(f"removed {environment}")
         return True
 
@@ -370,6 +375,17 @@ def _outside(folder: Path, guarded: list[Path]) -> list[Path]:
     return left
 
 
+def _can_start(environment: Path) -> bool:
+    """Whether the Installed-apps entry could still open stenograf from what is
+    left of ``environment``. A terminal standing in the folder, or one library
+    the virus scanner holds, leaves a remnant that cannot — and an entry whose
+    Uninstall button starts nothing is one the user cannot get rid of."""
+    package = environment / "Lib" / "site-packages" / "stenograf"
+    return (environment / "Scripts" / "pythonw.exe").is_file() and (
+        package / "__main__.py"
+    ).is_file()
+
+
 def _entrypoints(environment: Path) -> list[Path]:
     """The commands uv put on PATH for this environment, from its receipt."""
     try:
@@ -415,7 +431,7 @@ def run(request: Request, log: IO[str]) -> int:
             if job.remove_program():
                 job.remove_registry_key()
             else:
-                job.note("kept the Installed apps entry: the program is still there")
+                job.note("kept the Installed apps entry: the program can still start")
             locks.close()  # they live in a folder about to be deleted
             for folder in request.data:
                 job.remove(folder)

@@ -9,6 +9,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -565,6 +566,62 @@ def test_the_installed_apps_entry_stays_while_the_program_does(machine, monkeypa
     assert "kept the Installed apps entry" in machine.log
 
 
+def _hold(file: Path):
+    """Keep ``file`` from being deleted, as another program's open handle does
+    on Windows; returns what lets go of it."""
+    if sys.platform == "win32":
+        return file.open("rb").close
+    file.parent.chmod(0o555)
+    return lambda: file.parent.chmod(0o755)
+
+
+def _program_files(machine) -> tuple[Path, Path, Path]:
+    """What the Installed apps entry starts — interpreter and package — and a library."""
+    packages = machine.environment / "Lib" / "site-packages"
+    files = (
+        machine.environment / "Scripts" / "pythonw.exe",
+        packages / "stenograf" / "__main__.py",
+        packages / "PySide6" / "Qt6Core.dll",
+    )
+    for file in files:
+        file.parent.mkdir(parents=True)
+        file.write_text("", encoding="utf-8")
+    return files
+
+
+def test_a_program_file_held_for_a_moment_is_waited_for(machine, monkeypatch):
+    # Every other folder was; the program got one attempt, and a library held
+    # for 5 s left a remnant behind (seen on the GPD, 2026-12-29).
+    monkeypatch.setattr(_updater, "RENAME_WAIT_S", 10.0)
+    release = _hold(_program_files(machine)[2])
+    timer = threading.Timer(0.5, release)
+    timer.start()
+    try:
+        assert machine.run(machine.request(uv=None)) == 0, machine.log
+    finally:
+        timer.join()
+
+    assert not machine.environment.exists()
+
+
+@pytest.mark.parametrize("still_starts", [False, True])
+def test_the_entry_goes_with_the_last_thing_it_could_start(machine, monkeypatch, still_starts):
+    removed = []
+    monkeypatch.setattr(
+        _uninstaller._Run, "remove_registry_key", lambda self: removed.append(True)
+    )
+    interpreter, package, library = _program_files(machine)
+    releases = [_hold(file) for file in ((interpreter, package) if still_starts else (library,))]
+    try:
+        assert machine.run(machine.request(uv=None, registry_key="Software\\x")) == 1
+    finally:
+        for release in releases:
+            release()
+
+    assert removed == ([] if still_starts else [True])
+    assert f"left behind: {machine.environment}" in machine.log
+
+
 def test_removing_nothing_leaves_a_sentence_for_the_next_start(machine, tmp_path):
     notice = tmp_path / "notice.txt"
     other = _updater.acquire(machine.lock, exclusive=False)
@@ -664,6 +721,19 @@ def test_the_shared_notes_model_is_shown_and_kept(machine, monkeypatch):
 
     assert notes not in [item.path for item in plan.removed]
     assert any(item.path == notes and not item.guard for item in plan.kept)
+
+
+@pytest.mark.parametrize(
+    "repository", ["mlx-community/parakeet-tdt-0.6b-v3", "istupakov/parakeet-tdt-0.6b-v3-onnx"]
+)
+def test_the_speech_model_of_an_earlier_release_goes_too(machine, monkeypatch, repository):
+    # An update leaves it where it is: 2.5 GB nothing mentioned (GPD, 2026-12-29).
+    hub = machine.home / "hub"
+    model = hub / ("models--" + repository.replace("/", "--"))
+    model.mkdir(parents=True)
+    monkeypatch.setattr(uninstall, "_hugging_face_cache", lambda: hub)
+
+    assert model in [item.path for item in uninstall.plan().removed]
 
 
 def test_a_throwaway_install_writes_no_installed_apps_entry(monkeypatch):

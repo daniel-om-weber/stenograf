@@ -8,13 +8,14 @@ and call the same :func:`start`.
 
 **What goes**: the launchers, the program (a uv tool environment), settings,
 saved voice profiles and whatever else sits in the data folder, the downloaded
-models — including the speech model's folder in the shared Hugging Face cache —
-and the update records. **What stays**: the meetings, always — wherever they
-are found, not only where the settings say; uv; Ollama and its models; the
-default notes model, a stock model other programs use too; and any folder
-whose own name does not say it is stenograf's, such as a cache moved with
-``$STENOGRAF_CACHE``. The rules that keep a mistake from deleting a home folder
-or a meeting live in :mod:`stenograf._uninstaller`
+models — including the speech models' folders in the shared Hugging Face cache,
+those of earlier releases too — and the update records. **What stays**: the
+meetings, always — wherever they are found, not only where the settings say;
+uv; Ollama and its models; the default notes model, a stock model other
+programs use too; and any folder whose own name does not say it is
+stenograf's, such as a cache moved with ``$STENOGRAF_CACHE``. The rules
+that keep a mistake from deleting a home folder or a meeting live in
+:mod:`stenograf._uninstaller`
 (:func:`~stenograf._uninstaller.refusal`,
 :func:`~stenograf._uninstaller.protected`), and both this module and the
 script apply them.
@@ -60,9 +61,13 @@ DATA_LABEL = "Settings, saved voice profiles, and anything else kept in this fol
 ALWAYS_KEPT = "uv, and Ollama with its models (other programs may use them)"
 REGISTRY_LABEL = "The entry under Settings → Apps → Installed apps"
 
-_FOREIGN_MODELS = ("avencera/speakrs-models",)
-"""Hugging Face repositories only an earlier release used: the speaker models of
-0.7.0's diarizer, which nothing deletes otherwise."""
+_EARLIER_MODELS = (
+    "mlx-community/parakeet-tdt-0.6b-v3",  # speech, macOS, up to 0.8.1: 2.3 GB
+    "istupakov/parakeet-tdt-0.6b-v3-onnx",  # speech, Windows and Linux, up to 0.7.0: 2.5 GB
+    "avencera/speakrs-models",  # speakers, 0.7.0
+)
+"""Hugging Face repositories only an earlier release used. An update leaves them
+where they are, so nothing else ever deletes them."""
 
 
 class UninstallError(Exception):
@@ -260,10 +265,10 @@ def _hub_folder(hub: Path, repository: str) -> Path:
 
 
 def _hugging_face_models() -> list[str]:
-    """The repositories in the shared cache that only stenograf uses."""
+    """What any release downloaded into the shared cache and the notes do not use."""
     from stenograf.asr import parakeet
 
-    return [parakeet.MODEL_ID, *_FOREIGN_MODELS]
+    return [parakeet.MODEL_ID, *_EARLIER_MODELS]
 
 
 def _notes_model() -> str:

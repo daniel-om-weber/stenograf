@@ -103,7 +103,7 @@ means never run.
 | Update, broken releases | all, real machines | A release failing its self-check, one crashing at start, one whose install is killed: each ends in the old version with the failure line; after the third with the updater killed too, the install command repairs | Crash-at-start covered in CI; the rest open |
 | Update lock on network home | Linux | Shared/exclusive lock behaves as locally | Open (no such machine) |
 | Uninstall, macOS | macOS | From the app in `~/Applications`, and with the bundle moved: everything listed is gone a few seconds after the app quits, the meetings are intact, and the launcher stub shows no alert while its bundle is deleted | Open since 2026-11-27 |
-| Uninstall, Windows | Windows | The Installed apps entry appears after `steno setup` and after an update, with the installed version; its Uninstall opens the page; afterwards the links, `steno.exe` and the environment are gone (files held right after exit, Defender); the quiet variant shows no window | Measured green 2026-11-27 on the GPD (source install, launchers written as setup does): winget lists the entry; its command opens the page; one click removed links, program, `steno.exe`, `%LOCALAPPDATA%\stenograf` (2.9 GB) and the entry within a second of exit, other Hugging Face models and uv kept. Open: written by an update, the quiet variant, the tray app running |
+| Uninstall, Windows | Windows | The Installed apps entry appears after `steno setup` and after an update, with the installed version; its Uninstall opens the page; afterwards the links, `steno.exe` and the environment are gone (files held right after exit, Defender); the quiet variant shows no window | Measured green 2026-11-27 on the GPD (source install, launchers written as setup does): winget lists the entry; its command opens the page; one click removed links, program, `steno.exe`, `%LOCALAPPDATA%\stenograf` (2.9 GB) and the entry within a second of exit, other Hugging Face models and uv kept. Also green the same day: the update's post-install step writes the entry on a 0.9.1 install that had none (the step alone, not a whole self-update); with the tray app running the Installed apps page refuses and starts nothing; Remove from inside the running tray app quits it and removes everything; the quiet variant removes everything and opens no window. And `steno uninstall` in a terminal (that day's run, and 2026-12-29 answered in an interactive one). Green 2026-12-29, same machine: `steno setup` itself writes links and entry before it downloads; answering no, or another stenograf running, removes nothing; a model file held past the 60 s wait leaves the notice, which the next `steno uninstall` after a reinstall shows; a meeting inside the data folder and a junction's target survive. A library held for 5 s, or a program standing in the environment, left a remnant and an entry that started nothing: the environment is now waited for like the rest, and the entry goes once nothing can start (both re-run green). Not run: the real model download followed by its removal in one go |
 | Uninstall, Linux | Linux desktop | Menu entry and icon gone, and the menu notices without a logout | Open since 2026-11-27 |
 
 Recipes and traps:
@@ -128,6 +128,10 @@ Recipes and traps:
 - **M2:** `steno devices` lists IDs; the Linux harness is
   `~/.local/share/steno-m2/` on the CachyOS notebook (`snapshot.sh LABEL`,
   then `diff`). NFC/NFD name matching is untested anywhere.
+- **Uninstall, over SSH on Windows:** keep the session open until the log says
+  `done` — closing it kills the detached script halfway. Set `HF_HUB_CACHE` to
+  a throwaway folder, or the run deletes the machine's own copies of the speech
+  models it lists.
 - **Update, macOS:** also look at a release that dies at start through the
   launcher: the stub shows its own alert and stays alive, so the rollback's
   second `open` may only bring that alert forward (inferred, not observed).
