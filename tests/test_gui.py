@@ -60,6 +60,18 @@ def qt_app():
     need, because that is what ``run()`` builds: ``QSystemTrayIcon``'s menu is a
     QtWidgets widget, and constructing one under a bare ``QGuiApplication``
     aborts the process on ``qFatal`` rather than raising."""
+    if sys.platform == "win32":
+        # Every engine load asks Windows for the UI languages, and Qt keeps a
+        # pointer into the DLL that answered. That DLL is unloaded when the last
+        # thread using COM leaves it, and the next load then dies on an access
+        # violation. The app is safe: its real platform plugin keeps COM running
+        # on the GUI thread, which offscreen does not. Here the thread that left
+        # was the shell's own, started by the `.lnk` files test_cli_setup writes
+        # and gone 30 s later — 15 of 205 runs on GitHub's Windows machines
+        # crashed, 0 of 250 with COM held like this (2026-12-29, PySide6 6.12.0).
+        import ctypes
+
+        ctypes.oledll.combase.CoIncrementMTAUsage(ctypes.byref(ctypes.c_void_p()))
     return QApplication.instance() or QApplication([])
 
 
@@ -1327,6 +1339,9 @@ class TestWhoSpoke:
         pump(lambda: meeting.state["namesOpen"])
         self._done(meeting)
         pump(lambda: writing.is_set())
+        # The notes start before the first Done has finished saving, and a Done
+        # pressed while it saves is ignored (the window disables the button).
+        pump(lambda: not meeting.state["namesBusy"])
         meeting.open_names()
         self._done(meeting, {"Local-1": "Anna"})
         pump(lambda: not meeting.state["namesBusy"])
