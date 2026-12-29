@@ -144,8 +144,8 @@ starts.
   contain "stenograf".
 
 On macOS, dragging `Stenograf.app` to the Trash removes only the launcher: the
-program and the models (several hundred megabytes, more with the notes model)
-stay. The microphone permission stays listed under System Settings → Privacy
+program and the models (about 4 GB together, more with the notes model) stay.
+The microphone permission stays listed under System Settings → Privacy
 & Security; remove it there if you like. An install that no longer starts at
 all: run the install command again, then `steno uninstall`.
 
