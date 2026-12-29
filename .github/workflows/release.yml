@@ -120,8 +120,9 @@ jobs:
         shell: bash
         run: |
           ls dist/*win_amd64.whl
-          unzip -o dist/*.whl 'stenograf/bin/*' -d /tmp/whl
-          /tmp/whl/stenograf/bin/stenocap.exe --help
+          # The Windows image dropped unzip between 2026-11-23 and 2026-12-13.
+          uv run --no-project python -m zipfile -e dist/*.whl whl
+          whl/stenograf/bin/stenocap.exe --help
       - uses: actions/upload-artifact@v7
         with:
           name: dist-windows
